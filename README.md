@@ -19,6 +19,32 @@
 
 S0 底座骨架 / 文档阶段。完整方案见 `docs/SPEC.md` 与 `docs/DECISIONS.md`。
 
+## 首次部署（本机）
+
+```bash
+# 1) 宿主机依赖（需 sudo 密码）
+sudo apt install -y virt-viewer redis-server
+
+# 2) Python 环境（继承系统 python3-libvirt）
+uv venv --python /usr/bin/python3 --system-site-packages .venv
+uv pip install --python .venv/bin/python fastapi "uvicorn[standard]" "sqlalchemy>=2.0" \
+  pydantic argon2-cffi redis httpx pytest websockify
+
+# 3) 初始化账号（密码不落仓库）
+VB_ADMIN_PASSWORD=... VB_VIEWER_PASSWORD=... .venv/bin/python backend/seed_users.py
+
+# 4) 建虚拟机（需 sudo 密码）
+VB_GUEST_PASSWORD=... bash vm/build-desktop.sh
+
+# 5) 安装服务
+bash scripts/install-helper.sh            # 需 sudo，提供 /run/virtbridge.sock
+bash scripts/install-user-services.sh     # 用户级 systemd
+
+# 6) 前端构建 + 同源入口
+(cd frontend && npm install && npm run build)
+caddy run --config deploy/Caddyfile       # 127.0.0.1:8091
+```
+
 ## 开发
 
 ```bash
