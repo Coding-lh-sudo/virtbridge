@@ -32,12 +32,19 @@ async def proxy_console(ws: WebSocket) -> None:
     if not payload and not config.ALLOW_ANON:
         await ws.close(code=4401)
         return
+    import time
     from . import main as app_main
-    t = app_main.TICKET_STORE.peek(ticket)
-    if t is None:
-        await ws.close(code=4404, reason="ticket 不存在或已过期")
-        return
-    if payload and t.user_id != payload["uid"] and not config.ALLOW_ANON:
+    # 先查多通道缓存（SPICE 子通道连接时 ticket 已在首次连接被消费）
+    cached = app_main._TICKET_CHANNEL_CACHE.get(ticket)
+    if cached and cached[0] > time.time():
+        ticket_user_id = cached[1].get("user_id")
+    else:
+        t = app_main.TICKET_STORE.peek(ticket)
+        if t is None:
+            await ws.close(code=4404, reason="ticket 不存在或已过期")
+            return
+        ticket_user_id = t.user_id
+    if payload and ticket_user_id != payload["uid"] and not config.ALLOW_ANON:
         await ws.close(code=4403, reason="ticket 不属于当前用户")
         return
 

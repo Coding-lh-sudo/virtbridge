@@ -77,6 +77,15 @@ write_files:
     content: |
       allowed_users=anybody
       needs_root_rights=yes
+  - path: /usr/local/bin/vb-session
+    permissions: '0755'
+    content: |
+      #!/bin/sh
+      xsetroot -solid "#16233f"
+      openbox &
+      sleep 1
+      xterm -bg "#0b1220" -fg "#dbeafe" -geometry 100x28+60+60 -T "VirtBridge - vb-desktop-01" -e sh -c "echo; echo '  VirtBridge native KVM/SPICE desktop'; echo \"  host: \$(hostname)   user: \$(whoami)\"; echo; uname -a; echo; echo '  SPICE channels: main display inputs cursor playback usbredir'; echo; exec bash" &
+      wait
   - path: /etc/systemd/system/vb-desktop.service
     content: |
       [Unit]
@@ -86,7 +95,7 @@ write_files:
       User=vbuser
       PAMName=login
       Type=simple
-      ExecStart=/usr/bin/startx /usr/bin/openbox -- :0 -ac
+      ExecStart=/usr/bin/startx /usr/local/bin/vb-session -- :0 -ac
       Restart=always
       [Install]
       WantedBy=graphical.target

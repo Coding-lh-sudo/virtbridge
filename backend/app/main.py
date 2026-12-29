@@ -465,16 +465,33 @@ def viewer_vv(sid: str, user: User = Depends(current_user),
 
 
 # ---------------- 内部 ticket 回调（供 websockify 使用） ----------------
+# SPICE 每个通道（main/display/inputs/cursor...）都会新建一条 WebSocket，
+# websockify 对每条连接都会回调本接口。因此 ticket 首次消费后在本进程缓存
+# 到其过期时间，允许同一 ticket 的多个通道连接；进程重启或过期即失效。
+_TICKET_CHANNEL_CACHE: dict[str, tuple[float, dict]] = {}
+
+
 @app.get("/internal/ticket/{token}")
 def internal_ticket(token: str, request: Request):
     client_ip = request.client.host if request.client else ""
     if client_ip not in ("127.0.0.1", "::1"):
         raise HTTPException(403, "仅允许本机")
+    now = time.time()
+    cached = _TICKET_CHANNEL_CACHE.get(token)
+    if cached and cached[0] > now:
+        return cached[1]
     t = TICKET_STORE.consume(token)
     if t is None:
         raise HTTPException(404, "ticket 不存在或已过期")
-    return {"host": t.target_host, "port": t.target_port,
-            "channels": t.channels, "protocol": t.protocol}
+    data = {"host": t.target_host, "port": t.target_port,
+            "channels": t.channels, "protocol": t.protocol,
+            "user_id": t.user_id}
+    _TICKET_CHANNEL_CACHE[token] = (t.expires_at, data)
+    # 清理过期缓存
+    for k, (exp, _) in list(_TICKET_CHANNEL_CACHE.items()):
+        if exp <= now:
+            _TICKET_CHANNEL_CACHE.pop(k, None)
+    return data
 
 
 # ---------------- 审计 SSE ----------------
