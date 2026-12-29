@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import auth, config, db, helper_client, libvirt_adapter as la, sessions as sess, tickets, usb_policy
+from . import auth, config, db, helper_client, libvirt_adapter as la, proxy_ws, sessions as sess, tickets, usb_policy
 from .db import AuditEvent, SessionRecord, UsbPolicy, User, VmSnapshot
 
 # ---------------- 存储（测试可切内存实现） ----------------
@@ -472,3 +472,8 @@ async def events(request: Request, user: User = Depends(current_user),
 @app.get("/api/health")
 def health():
     return {"ok": True, "time": time.time()}
+
+
+@app.websocket("/console/{ticket}")
+async def console_ws(ws: WebSocket):
+    await proxy_ws.proxy_console(ws)

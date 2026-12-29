@@ -1,0 +1,89 @@
+"""浏览器 WSS 代理：校验会话 cookie + ticket 归属，再透明转发到 websockify。
+
+链路：
+  POST /api/sessions -> {ws_url: "/console/{ticket}"}
+  浏览器 -> /console/{ticket} -> FastAPI 校验 -> ws://127.0.0.1:6080/?token={ticket}
+  websockify -> GET /internal/ticket/{ticket} (仅 127.0.0.1) -> 真正消耗 ticket -> QEMU
+"""
+from __future__ import annotations
+
+import asyncio
+
+from fastapi import HTTPException, WebSocket, WebSocketDisconnect
+from starlette.websockets import WebSocketState
+
+from . import config
+
+
+def _verify_cookie(ws: WebSocket):
+    sid = ws.cookies.get(config.SESSION_COOKIE)
+    if not sid:
+        return None
+    from . import main as app_main  # 延迟导入避免循环
+    payload = app_main.SESSION_STORE.get(sid)
+    if not payload:
+        return None
+    return payload
+
+
+async def proxy_console(ws: WebSocket) -> None:
+    ticket = ws.path_params["ticket"]
+    payload = _verify_cookie(ws)
+    if not payload:
+        await ws.close(code=4401)
+        return
+    from . import main as app_main
+    t = app_main.TICKET_STORE.peek(ticket)
+    if t is None:
+        await ws.close(code=4404, reason="ticket 不存在或已过期")
+        return
+    if t.user_id != payload["uid"]:
+        await ws.close(code=4403, reason="ticket 不属于当前用户")
+        return
+
+    await ws.accept(subprotocol="binary")
+    url = f"ws://{config.PROXY_WS_HOST}:{config.PROXY_WS_PORT}/?token={ticket}"
+    try:
+        import websockets
+        upstream = await websockets.connect(url, subprotocols=["binary"],
+                                            max_size=None, ping_interval=None,
+                                            open_timeout=10)
+    except Exception:  # noqa: BLE001
+        await _safe_close(ws, 4502, "websockify 不可用")
+        return
+
+    async def c2s():
+        while True:
+            msg = await ws.receive()
+            if msg["type"] == "websocket.disconnect":
+                return
+            data = msg.get("bytes") or (msg.get("text") or "").encode()
+            if data:
+                await upstream.send(data)
+
+    async def s2c():
+        try:
+            async for msg in upstream:
+                await ws.send_bytes(msg if isinstance(msg, (bytes, bytearray))
+                                    else msg.encode())
+        except Exception:  # noqa: BLE001
+            return
+
+    try:
+        await asyncio.gather(c2s(), s2c())
+    except (WebSocketDisconnect, asyncio.CancelledError):
+        pass
+    finally:
+        try:
+            await upstream.close()
+        except Exception:  # noqa: BLE001
+            pass
+        await _safe_close(ws, 1000, "closed")
+
+
+async def _safe_close(ws: WebSocket, code: int, reason: str) -> None:
+    if ws.client_state == WebSocketState.CONNECTED:
+        try:
+            await ws.close(code=code, reason=reason[:120])
+        except Exception:  # noqa: BLE001
+            pass
