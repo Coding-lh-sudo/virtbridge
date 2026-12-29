@@ -1,6 +1,6 @@
 # VirtBridge 同源入口：API + WS 代理 + 静态前端
 # 仅本机演示；对外暴露前应改为 TLS 并加访问控制。
-http://127.0.0.1:8091 {
+http://127.0.0.1:8091, http://localhost:8091 {
 	encode zstd gzip
 
 	@api path /api/* /internal/* /console/*
