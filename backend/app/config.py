@@ -26,7 +26,7 @@ TICKET_PREFIX = "virtbridge:ticket:"
 
 # 浏览器侧连接的内部代理端口（websockify）
 PROXY_WS_HOST = _env("VB_PROXY_WS_HOST", "127.0.0.1")
-PROXY_WS_PORT = int(_env("VB_PROXY_WS_PORT", "6080"))
+PROXY_WS_PORT = int(_env("VB_PROXY_WS_PORT", "6082"))
 
 # 会话 cookie
 SESSION_COOKIE = "vb_session"

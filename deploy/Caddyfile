@@ -1,11 +1,11 @@
 # VirtBridge 同源入口：API + WS 代理 + 静态前端
 # 仅本机演示；对外暴露前应改为 TLS 并加访问控制。
-:8088 {
+:8090 {
 	encode zstd gzip
 
 	@api path /api/* /internal/* /console/*
 	handle @api {
-		reverse_proxy 127.0.0.1:8080 {
+		reverse_proxy 127.0.0.1:8020 {
 			# SSE
 			flush_interval -1
 		}

@@ -11,6 +11,10 @@
 - **快照**：running 状态 external disk-only `--quiesce`，回滚后前端重连
 - **可编辑 USB 策略**：页面编辑规则，默认只放行 mass-storage（`0x08`），下次连接生效
 
+## 端口
+
+见 `docs/PORTS.md`：控制面 8020、websockify 6082、Caddy 同源 8090（本机 8080/6080 已被 `~/virt-platform` 占用）。
+
 ## 状态
 
 S0 底座骨架 / 文档阶段。完整方案见 `docs/SPEC.md` 与 `docs/DECISIONS.md`。
