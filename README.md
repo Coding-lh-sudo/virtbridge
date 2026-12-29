@@ -17,7 +17,15 @@
 
 ## 状态
 
-S0 底座骨架 / 文档阶段。完整方案见 `docs/SPEC.md` 与 `docs/DECISIONS.md`。
+控制面、数据面代理、一页前端、USB 策略引擎、external 快照、Redis ticket/会话/控断、root helper 已实现并通过 23 个单元测试与端到端冒烟（`scripts/verify-e2e.sh`）。
+
+一键启动本机演示：`bash var/start-local.sh` → http://127.0.0.1:8091
+
+当前限制：
+- 证书/无头环境下 `remote-viewer` 的 USB 自动重定向未成功触发（SPICE `usbredir` 通道已建连，设备列举可见，受 POSIX ACL 权限限制）；有桌面会话/USB 授权时按 `.vv` 的 `usb-filter` 重定向。
+- 前端 viewer 在浏览器侧需可访问的同源 WSS；`spice-html5` 与 `noVNC` 已构建进 bundle。
+
+完整规格见 `docs/SPEC.md`，决策账本见 `docs/DECISIONS.md`，端口与依赖见 `docs/PORTS.md`。
 
 ## 首次部署（本机）
 
