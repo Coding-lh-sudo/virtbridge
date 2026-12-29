@@ -1,0 +1,10 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlalchemy>=2.0
+pydantic>=2
+argon2-cffi>=23
+redis>=5
+httpx>=0.27
+pytest>=8
+websockify>=0.13
+# libvirt-python / libvirt_qemu 来自系统 python3-libvirt，用 --system-site-packages 继承

@@ -48,6 +48,7 @@ class SessionRecord(Base):
     state: Mapped[str] = mapped_column(String(24), default="AUTHORIZING")
     ticket_id: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
     proxy_addr: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    graphics_password: Mapped[str | None] = mapped_column(String(32), nullable=True)
     ws_alive: Mapped[bool] = mapped_column(Boolean, default=False)
     agent_alive: Mapped[bool] = mapped_column(Boolean, default=False)
     channel_ready: Mapped[bool] = mapped_column(Boolean, default=False)

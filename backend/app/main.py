@@ -303,10 +303,28 @@ async def revert_snapshot(name: str, snap: str,
 
 
 # ---------------- 会话与 ticket ----------------
+def _random_graphics_password() -> str:
+    import secrets, string
+    alphabet = string.ascii_letters + string.digits
+    return "".join(secrets.choice(alphabet) for _ in range(12))
+
+
+async def _rotate_graphics_password(vm: str, protocol: str) -> str | None:
+    """经 root helper 为本次会话设置一次性图形口令；helper 不可用时返回 None。"""
+    pwd = _random_graphics_password()
+    try:
+        await helper_client.call_helper({
+            "action": "set-graphics-password", "vm": vm,
+            "protocol": protocol, "pwd": pwd})
+    except RuntimeError:
+        return None
+    return pwd
+
+
 @app.post("/api/sessions", response_model=SessionOut)
-def create_session(body: SessionIn, request: Request,
-                   user: User = Depends(require_role("operator")),
-                   s: Session = Depends(get_db)):
+async def create_session(body: SessionIn, request: Request,
+                         user: User = Depends(require_role("operator")),
+                         s: Session = Depends(get_db)):
     if body.protocol not in ("spice", "vnc"):
         raise HTTPException(400, "protocol 仅支持 spice 或 vnc")
     if not la.valid_vm_name(body.vm):
@@ -330,12 +348,15 @@ def create_session(body: SessionIn, request: Request,
         raise HTTPException(409, f"{body.vm} 当前没有可用的 {body.protocol} 端口")
 
     sid = uuid.uuid4().hex[:24]
+    rotated = await _rotate_graphics_password(body.vm, body.protocol)
     rec = SessionRecord(id=sid, user_id=user.id, vm=body.vm,
-                        protocol=body.protocol, state="TICKETED")
+                        protocol=body.protocol, state="TICKETED",
+                        graphics_password=rotated)
     t = tickets.new_ticket(
         user_id=user.id, vm=body.vm, session_id=sid, protocol=body.protocol,
         src_ip=request.client.host if request.client else "127.0.0.1",
         target_host="127.0.0.1", target_port=g["port"], channels=channels,
+        spice_password=rotated,
     )
     rec.ticket_id = t.ticket
     rec.proxy_addr = f"{config.PROXY_WS_HOST}:{config.PROXY_WS_PORT}"
@@ -399,21 +420,24 @@ def viewer_vv(sid: str, user: User = Depends(current_user),
     except Exception as e:  # noqa: BLE001
         raise HTTPException(503, f"libvirt 不可用: {e}")
     g = parsed["graphics"].get("spice") or {}
-    port = g.get("tls_port", -1) if g.get("tls_port", -1) > 0 else g.get("port", -1)
-    if port <= 0:
+    port = g.get("port", -1)
+    tls_port = g.get("tls_port", -1)
+    if port <= 0 and tls_port <= 0:
         raise HTTPException(409, "无可用 SPICE 端口")
+    password = rec.graphics_password or g.get("passwd", "")
     p = s.scalar(select(UsbPolicy).where(UsbPolicy.name == "default"))
     rules = usb_policy.validate_rules(p.rules) if p else usb_policy.DEFAULT_RULES
-    vv = (
-        "[virt-viewer]\n"
-        "type=spice\n"
-        "host=127.0.0.1\n"
-        f"port={g.get('port', -1)}\n"
-        f"tls-port={g.get('tls_port', -1)}\n"
-        f"usb-filter={usb_policy.to_vv_usb_filter(rules)}\n"
-        "enable-usb-autoshare=0\n"
-        f"title={rec.vm}\n"
-    )
+    lines = ["[virt-viewer]", "type=spice", "host=127.0.0.1"]
+    if port > 0:
+        lines.append(f"port={port}")
+    if tls_port > 0:
+        lines.append(f"tls-port={tls_port}")
+    if password:
+        lines.append(f"password={password}")
+    lines.append(f"usb-filter={usb_policy.to_vv_usb_filter(rules)}")
+    lines.append("enable-usb-autoshare=0")
+    lines.append(f"title={rec.vm}")
+    vv = "\n".join(lines) + "\n"
     db.audit(s, action="session.viewer_vv", target=rec.vm, result="ok",
              user_id=user.id, session_id=sid)
     return Response(vv, media_type="text/plain",

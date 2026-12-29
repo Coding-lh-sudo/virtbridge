@@ -45,6 +45,7 @@ def parse_domain_xml(xml: str) -> dict:
             "autoport": g.get("autoport") == "yes",
             "channels": [c.get("name") for c in g.findall("channel")],
             "mode": g.get("defaultMode", "any"),
+            "passwd": g.get("passwd", ""),
         }
     out["redirdev"] = len(root.findall("./devices/redirdev"))
     out["usb_controllers"] = [

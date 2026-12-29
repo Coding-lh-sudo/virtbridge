@@ -12,6 +12,11 @@ import re
 
 import libvirt
 
+try:
+    import libvirt_qemu
+except ImportError:  # pragma: no cover
+    libvirt_qemu = None
+
 SOCK = pathlib.Path(os.environ.get("VB_HELPER_SOCK", "/run/virtbridge.sock"))
 URI = os.environ.get("VB_LIBVIRT_URI", "qemu:///system")
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$")
@@ -133,8 +138,11 @@ def handle(req: dict) -> dict:
             raise ValueError("非法口令")
         if proto not in ("vnc", "spice"):
             raise ValueError("协议仅支持 vnc/spice")
-        dom.qemuMonitorCommand(f"set_password {proto} {pwd}",
-                               libvirt.VIR_DOMAIN_QEMU_MONITOR_COMMAND_HMP)
+        if libvirt_qemu is None:
+            raise RuntimeError("缺少 libvirt_qemu 模块")
+        libvirt_qemu.qemuMonitorCommand(
+            dom, f"set_password {proto} {pwd}",
+            libvirt_qemu.VIR_DOMAIN_QEMU_MONITOR_COMMAND_HMP)
         return {"ok": True}
     return {"ok": True}
 
