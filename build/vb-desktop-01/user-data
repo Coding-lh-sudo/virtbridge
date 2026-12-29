@@ -1,0 +1,24 @@
+#cloud-config
+hostname: vb-desktop-01
+users:
+  - name: vbuser
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    groups: [sudo, video, audio]
+    shell: /bin/bash
+    lock_passwd: false
+    plain_text_passwd: vb-demo-pass
+    ssh_authorized_keys:
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIogH6VgkYZXs4xYacm63NAJ6LmPg5fSEoW1yKH5spI1 hui@hui-Legion-Y7000-2019-PG0
+ssh_pwauth: true
+package_update: false
+packages:
+  - spice-vdagent
+  - qemu-guest-agent
+  - xserver-xorg
+  - xinit
+  - openbox
+  - xterm
+  - x11-xserver-utils
+runcmd:
+  - [systemctl, enable, --now, qemu-guest-agent]
+  - [systemctl, enable, --now, spice-vdagentd]

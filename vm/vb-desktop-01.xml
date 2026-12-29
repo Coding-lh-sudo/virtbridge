@@ -57,8 +57,8 @@
     <input type='mouse' bus='ps2'/>
     <input type='keyboard' bus='ps2'/>
 
-    <graphics type='spice' port='-1' tlsPort='-1' autoport='yes' listen='127.0.0.1'
-              defaultMode='any' passwd='change-me-spice'>
+    <graphics type='spice' port='-1' autoport='yes' listen='127.0.0.1'
+              defaultMode='any' passwd='vbspice1'>
       <image compression='auto_glz'/>
       <jpeg compression='auto'/>
       <zlib compression='auto'/>
@@ -66,14 +66,14 @@
       <clipboard copypaste='yes'/>
       <filetransfer enable='yes'/>
       <mouse mode='client'/>
-      <channel name='main' mode='secure'/>
-      <channel name='display' mode='secure'/>
-      <channel name='inputs' mode='secure'/>
-      <channel name='cursor' mode='secure'/>
-      <channel name='playback' mode='secure'/>
-      <channel name='usbredir' mode='secure'/>
+      <channel name='main' mode='insecure'/>
+      <channel name='display' mode='insecure'/>
+      <channel name='inputs' mode='insecure'/>
+      <channel name='cursor' mode='insecure'/>
+      <channel name='playback' mode='insecure'/>
+      <channel name='usbredir' mode='insecure'/>
     </graphics>
-    <graphics type='vnc' port='-1' autoport='yes' listen='127.0.0.1' passwd='change-me-vnc'/>
+    <graphics type='vnc' port='-1' autoport='yes' listen='127.0.0.1' passwd='vbvnc123'/>
 
     <video>
       <model type='qxl' ram='65536' vram='65536' vgamem='16384' heads='1'/>
