@@ -1,0 +1,18 @@
+[Unit]
+Description=VirtBridge control plane (FastAPI)
+After=network.target redis-server.service libvirtd.service
+Wants=redis-server.service
+
+[Service]
+Type=simple
+User=hui
+WorkingDirectory=/home/hui/virtbridge/backend
+Environment=PYTHONPATH=/home/hui/virtbridge/backend
+Environment=VB_DATA_DIR=/home/hui/virtbridge/var
+Environment=VB_REDIS_URL=redis://127.0.0.1:6379/0
+ExecStart=/home/hui/virtbridge/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8080
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,19 @@
+[Unit]
+Description=VirtBridge data plane (websockify + token check)
+After=network.target virtbridge-api.service
+Wants=virtbridge-api.service
+
+[Service]
+Type=simple
+User=hui
+WorkingDirectory=/home/hui/virtbridge
+Environment=PYTHONPATH=/home/hui/virtbridge/.venv/lib/python3.12/site-packages
+ExecStart=/home/hui/virtbridge/.venv/bin/websockify --web /home/hui/virtbridge/var/noweb \
+  127.0.0.1:6080 \
+  --token-plugin=JSONTokenApi \
+  --token-source=http://127.0.0.1:8080/internal/ticket/%s
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

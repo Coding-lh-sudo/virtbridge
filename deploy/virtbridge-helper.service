@@ -1,0 +1,16 @@
+[Unit]
+Description=VirtBridge root helper (whitelisted libvirt actions)
+After=libvirtd.service
+Requires=libvirtd.service
+
+[Service]
+Type=simple
+ExecStart=/home/hui/virtbridge/.venv/bin/python /home/hui/virtbridge/backend/helper/virtbridge_helper.py
+Environment=VB_HELPER_SOCK=/run/virtbridge.sock
+Environment=VB_LIBVIRT_URI=qemu:///system
+Environment=VB_POOL_DIR=/var/lib/libvirt/images
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
