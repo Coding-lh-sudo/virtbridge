@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import auth, config, db, libvirt_adapter as la, sessions as sess, tickets, usb_policy
+from . import auth, config, db, helper_client, libvirt_adapter as la, sessions as sess, tickets, usb_policy
 from .db import AuditEvent, SessionRecord, UsbPolicy, User, VmSnapshot
 
 # ---------------- 存储（测试可切内存实现） ----------------
@@ -188,12 +188,22 @@ def vm_xml(name: str, user: User = Depends(current_user)):
 
 
 @app.post("/api/vms/{name}/action")
-def vm_action(name: str, body: VmActionIn, user: User = Depends(require_role("operator")),
-              s: Session = Depends(get_db)):
+async def vm_action(name: str, body: VmActionIn,
+                    user: User = Depends(require_role("operator")),
+                    s: Session = Depends(get_db)):
     allowed = {"start", "shutdown", "force-off", "reboot", "pause", "resume"}
     if body.action not in allowed:
         raise HTTPException(400, f"未知动作: {body.action}")
-    raise HTTPException(501, "写操作需经 root helper（待实现）")
+    if not la.valid_vm_name(name):
+        raise HTTPException(400, "非法虚拟机名")
+    try:
+        data = await helper_client.call_helper({"action": body.action, "vm": name})
+    except RuntimeError as e:
+        db.audit(s, action=f"vm.{body.action}", target=name, result="error",
+                 user_id=user.id, detail={"error": str(e)})
+        raise HTTPException(503, str(e))
+    db.audit(s, action=f"vm.{body.action}", target=name, result="ok", user_id=user.id)
+    return {"ok": True, "data": data}
 
 
 # ---------------- USB 策略 ----------------
@@ -244,10 +254,52 @@ def list_snapshots(name: str, user: User = Depends(current_user),
 
 
 @app.post("/api/vms/{name}/snapshots")
-def create_snapshot(name: str, body: SnapshotIn,
-                    user: User = Depends(require_role("operator")),
-                    s: Session = Depends(get_db)):
-    raise HTTPException(501, "快照写操作需经 root helper（待实现）")
+async def create_snapshot(name: str, body: SnapshotIn,
+                          user: User = Depends(require_role("operator")),
+                          s: Session = Depends(get_db)):
+    if not la.valid_vm_name(name):
+        raise HTTPException(400, "非法虚拟机名")
+    try:
+        data = await helper_client.call_helper({
+            "action": "snapshot-create", "vm": name, "snap": body.name,
+            "description": body.description})
+    except RuntimeError as e:
+        db.audit(s, action="snapshot.create", target=f"{name}/{body.name}",
+                 result="error", user_id=user.id, detail={"error": str(e)})
+        raise HTTPException(503, str(e))
+    prev = s.scalar(select(VmSnapshot).where(VmSnapshot.vm == name)
+                    .order_by(VmSnapshot.id.desc()))
+    rec = VmSnapshot(vm=name, name=body.name, parent=prev.name if prev else None,
+                     path=data.get("path", ""), quiesced=True)
+    s.add(rec)
+    s.commit()
+    db.audit(s, action="snapshot.create", target=f"{name}/{body.name}", result="ok",
+             user_id=user.id, detail={"path": rec.path, "description": body.description})
+    return {"name": rec.name, "parent": rec.parent, "path": rec.path}
+
+
+@app.post("/api/vms/{name}/snapshots/{snap}/revert")
+async def revert_snapshot(name: str, snap: str,
+                          user: User = Depends(require_role("operator")),
+                          s: Session = Depends(get_db)):
+    if not (la.valid_vm_name(name) and la.valid_vm_name(snap)):
+        raise HTTPException(400, "非法名称")
+    # 先把该 VM 的活跃会话标记为 RECONNECTING，前端通过 SSE 感知重连
+    rows = s.scalars(select(SessionRecord).where(
+        SessionRecord.vm == name, SessionRecord.state != "DISCONNECTED")).all()
+    for rec in rows:
+        rec.state = "RECONNECTING"
+    s.commit()
+    try:
+        await helper_client.call_helper({"action": "snapshot-revert",
+                                         "vm": name, "snap": snap})
+    except RuntimeError as e:
+        db.audit(s, action="snapshot.revert", target=f"{name}/{snap}",
+                 result="error", user_id=user.id, detail={"error": str(e)})
+        raise HTTPException(503, str(e))
+    db.audit(s, action="snapshot.revert", target=f"{name}/{snap}", result="ok",
+             user_id=user.id, detail={"sessions_marked": len(rows)})
+    return {"ok": True, "reconnecting": [r.id for r in rows]}
 
 
 # ---------------- 会话与 ticket ----------------
