@@ -21,6 +21,8 @@ LIBVIRT_URI = _env("VB_LIBVIRT_URI", "qemu:///system")
 HELPER_SOCK = Path(_env("VB_HELPER_SOCK", "/run/virtbridge.sock"))
 
 TICKET_TTL = int(_env("VB_TICKET_TTL", "60"))
+ALLOW_ANON = _env("VB_ALLOW_ANON", "1") == "1"
+DEMO_VM = _env("VB_DEMO_VM", "vb-desktop-01")
 KILL_CHANNEL = "virtbridge:kill"
 TICKET_PREFIX = "virtbridge:ticket:"
 

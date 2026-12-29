@@ -64,15 +64,32 @@ def get_db():
         s.close()
 
 
+def _demo_user(s: Session) -> User:
+    """演示模式：免登录，自动使用/创建 admin 演示账号。"""
+    user = s.scalar(select(User).where(User.username == "demo"))
+    if user is None:
+        user = User(username="demo", pw_hash="!", role="admin")
+        s.add(user)
+        s.commit()
+        s.refresh(user)
+    return user
+
+
 def current_user(request: Request, s: Session = Depends(get_db)) -> User:
     sid = request.cookies.get(config.SESSION_COOKIE)
     if not sid:
+        if config.ALLOW_ANON:
+            return _demo_user(s)
         raise HTTPException(401, "未登录")
     payload = SESSION_STORE.get(sid)
     if not payload:
+        if config.ALLOW_ANON:
+            return _demo_user(s)
         raise HTTPException(401, "会话已失效")
     user = s.get(User, payload["uid"])
     if user is None or user.disabled:
+        if config.ALLOW_ANON:
+            return _demo_user(s)
         raise HTTPException(401, "用户不可用")
     return user
 
@@ -134,6 +151,7 @@ class SessionOut(BaseModel):
     channel_ready: bool
     usb_ready: bool
     ws_url: str | None = None
+    password: str | None = None
 
 
 # ---------------- 认证 ----------------
@@ -366,10 +384,11 @@ async def create_session(body: SessionIn, request: Request,
     db.audit(s, action="session.create", target=body.vm, result="ok",
              user_id=user.id, session_id=sid,
              detail={"protocol": body.protocol, "channels": channels})
+    password = rotated or g.get("passwd") or None
     return SessionOut(id=sid, vm=body.vm, protocol=body.protocol, state=rec.state,
                       ws_alive=False, agent_alive=False, channel_ready=False,
-                      usb_ready=False,
-                      ws_url=f"/console/{t.ticket}")
+                      usb_ready=False, ws_url=f"/console/{t.ticket}",
+                      password=password)
 
 
 @app.get("/api/sessions/{sid}", response_model=SessionOut)
@@ -382,7 +401,8 @@ def get_session(sid: str, user: User = Depends(current_user),
         raise HTTPException(403, "无权查看")
     return SessionOut(id=rec.id, vm=rec.vm, protocol=rec.protocol, state=rec.state,
                       ws_alive=rec.ws_alive, agent_alive=rec.agent_alive,
-                      channel_ready=rec.channel_ready, usb_ready=rec.usb_ready)
+                      channel_ready=rec.channel_ready, usb_ready=rec.usb_ready,
+                      password=rec.graphics_password)
 
 
 @app.post("/api/sessions/{sid}/kill")

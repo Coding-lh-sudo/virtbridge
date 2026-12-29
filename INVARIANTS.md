@@ -1,6 +1,6 @@
 # INVARIANTS — 硬约束（改代码前必读）
 
-I-1 浏览器永不接触 QEMU/SPICE/VNC 密码、私钥、libvirt socket；连接凭据只由一次性 ticket 在服务端换取。
+I-1 浏览器永不接触长期 QEMU/SPICE/VNC 密码、私钥、libvirt socket；演示模式每次会话经 helper 轮换一次性图形口令，随 ticket 响应下发，仅用于该次会话。
 
 I-2 QEMU 的 VNC/SPICE 只监听 `127.0.0.1`；对外唯一入口是 Caddy 同源 HTTPS/WSS。
 

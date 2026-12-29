@@ -29,7 +29,7 @@ def _verify_cookie(ws: WebSocket):
 async def proxy_console(ws: WebSocket) -> None:
     ticket = ws.path_params["ticket"]
     payload = _verify_cookie(ws)
-    if not payload:
+    if not payload and not config.ALLOW_ANON:
         await ws.close(code=4401)
         return
     from . import main as app_main
@@ -37,7 +37,7 @@ async def proxy_console(ws: WebSocket) -> None:
     if t is None:
         await ws.close(code=4404, reason="ticket 不存在或已过期")
         return
-    if t.user_id != payload["uid"]:
+    if payload and t.user_id != payload["uid"] and not config.ALLOW_ANON:
         await ws.close(code=4403, reason="ticket 不属于当前用户")
         return
 

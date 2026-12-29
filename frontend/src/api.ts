@@ -38,6 +38,7 @@ export type SessionInfo = {
   channel_ready: boolean
   usb_ready: boolean
   ws_url?: string | null
+  password?: string | null
 }
 
 export type AuditEvent = {
