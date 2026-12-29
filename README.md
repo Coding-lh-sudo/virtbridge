@@ -13,7 +13,7 @@
 
 ## 端口
 
-见 `docs/PORTS.md`：控制面 8020、websockify 6082、Caddy 同源 8090（本机 8080/6080 已被 `~/virt-platform` 占用）。
+见 `docs/PORTS.md`：控制面 8020、websockify 6082、Caddy 同源 8091（本机 8080/6080 已被 `~/virt-platform` 占用）。
 
 ## 状态
 
