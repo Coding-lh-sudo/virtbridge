@@ -171,6 +171,7 @@ export default function App() {
     }
   }
 
+  const live = viewerStatus === 'connected' || viewerStatus === 'agent-ready'
   const agentOk = currentVm?.channels?.includes('org.qemu.guest_agent.0') ?? false
   const redirOk = (currentVm?.redirdev ?? 0) > 0
   const running = currentVm?.state === 'running'
@@ -253,8 +254,8 @@ export default function App() {
           />
           <Metric
             label="Session"
-            value={session ? session.state : 'IDLE'}
-            dot={session ? 'blue' : 'slate'}
+            value={live ? 'CONNECTED' : session ? session.state : 'IDLE'}
+            dot={live ? 'green' : session ? 'blue' : 'slate'}
             sub={session ? `${session.protocol.toUpperCase()} · ${session.id.slice(0, 8)}` : 'auto-connect on load'}
           />
           <Metric
@@ -438,11 +439,11 @@ export default function App() {
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-slate-200/80 bg-white/70 px-4 py-2 text-[10px] text-slate-500">
-              <span className="mono">state={session?.state ?? '—'}</span>
+              <span className="mono">state={live ? 'CONNECTED' : (session?.state ?? '—')}</span>
               <span className="mono">viewer={viewerStatus || '—'}</span>
-              <span className="mono">ws={session?.ws_alive ? 'up' : 'down'}</span>
-              <span className="mono">agent={session?.agent_alive ? 'ready' : 'standby'}</span>
-              <span className="mono">channels={session?.channel_ready ? 'ready' : 'pending'}</span>
+              <span className="mono">ws={live ? 'up' : session ? 'opening' : 'down'}</span>
+              <span className="mono">agent={viewerStatus === 'agent-ready' ? 'ready' : 'standby'}</span>
+              <span className="mono">channels={live ? 'ready' : 'pending'}</span>
               <span className="mono">usb={session?.usb_ready ? 'attached' : 'policy-gated'}</span>
               <span className="ml-auto mono text-slate-400">ticket TTL 60s · single-use</span>
             </div>

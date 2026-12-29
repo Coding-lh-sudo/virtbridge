@@ -10,7 +10,7 @@ I-4 USB 重定向默认拒绝：`<redirfilter>` 必须包含末尾 `<usbdev allo
 
 I-5 VNC 协议下禁用 USB 策略；USB/剪贴板/文件传输通道默认关闭，按策略显式开放。
 
-I-6 一次性 ticket：短时（默认 60s）、绑定 `(user, vm, session, ip, allowed_channels)`，原子消费，不可重放。
+I-6 一次性 ticket：短时（默认 60s）、绑定 `(user, vm, session, ip, allowed_channels)`；首次消费后仅在 TTL 内按通道复用（SPICE 多通道必需），过期即失效，不可超出 TTL 重放。
 
 I-7 凭据/密钥不入库不入 Git；演示账号由命令行/环境变量初始化。
 

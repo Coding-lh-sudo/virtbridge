@@ -73,7 +73,7 @@ USB 规则字段：`class/vendor/product/version(bcdDevice)/allow`，`-1` 通配
 
 ## 8. 安全
 
-- 一次性 ticket 60s，Redis 原子消费，绑定 user/vm/session/ip/channels；
+- 一次性 ticket 60s，Redis 原子消费，绑定 user/vm/session/ip/channels；SPICE 同一会话的多个通道连接在 TTL 内复用同一 ticket（进程内缓存），过期失效；
 - USB 策略 Broker + 代理双重校验；VNC 下禁用 USB；
 - 强制断开：`PUBLISH virtbridge:kill` → 代理关 socket；
 - 仅本机 127.0.0.1 监听内部端口；Caddy 唯一对外；CSRF 双提交 Cookie；`no-store`。

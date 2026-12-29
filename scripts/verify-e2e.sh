@@ -30,9 +30,12 @@ SID=$(echo "$R" | jq_py id)
 TICKET=$(echo "$R" | jq_py ws_url | awk -F/ '{print $NF}')
 echo "session=$SID"
 curl -fsS "$BASE/internal/ticket/$TICKET"; echo
+# SPICE 多通道：同一 ticket 在 TTL 内可被多个通道连接复用（缓存）
 CODE=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/internal/ticket/$TICKET")
-[ "$CODE" = "404" ] || { echo "ticket 未一次性消费: $CODE" >&2; exit 1; }
-echo "ticket second-consume=404 OK"
+[ "$CODE" = "200" ] || { echo "ticket 通道复用失败: $CODE" >&2; exit 1; }
+BAD=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/internal/ticket/not-a-real-ticket")
+[ "$BAD" = "404" ] || { echo "未知 ticket 应 404: $BAD" >&2; exit 1; }
+echo "ticket multi-channel reuse=200, unknown=404 OK"
 
 echo "[5/7] 下载 .vv"
 curl -fsS -b "$JAR" "$BASE/api/sessions/$SID/viewer-vv"

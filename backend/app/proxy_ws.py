@@ -48,13 +48,15 @@ async def proxy_console(ws: WebSocket) -> None:
         await ws.close(code=4403, reason="ticket 不属于当前用户")
         return
 
-    await ws.accept(subprotocol="binary")
+    requested = ws.scope.get("subprotocols") or []
+    subproto = "binary" if "binary" in requested else None
+    await ws.accept(subprotocol=subproto)
     url = f"ws://{config.PROXY_WS_HOST}:{config.PROXY_WS_PORT}/?token={ticket}"
     try:
         import websockets
-        upstream = await websockets.connect(url, subprotocols=["binary"],
-                                            max_size=None, ping_interval=None,
-                                            open_timeout=10)
+        upstream = await websockets.connect(
+            url, subprotocols=[subproto] if subproto else None,
+            max_size=None, ping_interval=None, open_timeout=10)
     except Exception:  # noqa: BLE001
         await _safe_close(ws, 4502, "websockify 不可用")
         return
